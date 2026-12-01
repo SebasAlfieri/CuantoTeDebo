@@ -1,4 +1,4 @@
-import type { Expense, Participant } from '@/types/room';
+import type { Expense, Participant, Transfer } from '@/types/room';
 
 // Límites compartidos por la sala y el modo "yo solo".
 export const PERSON_NAME_MAX_LENGTH = 12;
@@ -6,6 +6,7 @@ export const DESCRIPTION_MAX_LENGTH = 40;
 export const AMOUNT_MAX = 9_999_999;
 export const MAX_PARTICIPANTS = 30;
 export const MAX_EXPENSES = 300;
+export const MAX_TRANSFERS = 100;
 
 export const createId = (): string =>
   `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
@@ -29,6 +30,32 @@ export const isExpense = (value: unknown): value is Expense =>
   typeof value.amount === 'number' &&
   Number.isFinite(value.amount) &&
   typeof value.createdAt === 'number';
+
+export const isTransfer = (value: unknown): value is Transfer =>
+  isRecord(value) &&
+  typeof value.id === 'string' &&
+  typeof value.fromId === 'string' &&
+  typeof value.toId === 'string' &&
+  value.fromId !== value.toId &&
+  typeof value.amount === 'number' &&
+  Number.isFinite(value.amount) &&
+  value.amount > 0 &&
+  typeof value.createdAt === 'number';
+
+// Un pago ya hecho de A a B suma a lo que puso A y resta a lo que puso B: el total gastado no cambia,
+// pero la deuda entre ellos se achica en ese monto.
+export const applyTransfers = <T extends { id: string; amount: number }>(
+  people: T[],
+  transfers: Transfer[]
+): T[] =>
+  people.map((person) => ({
+    ...person,
+    amount: transfers.reduce(
+      (sum, t) =>
+        sum + (t.fromId === person.id ? t.amount : 0) - (t.toId === person.id ? t.amount : 0),
+      person.amount
+    )
+  }));
 
 // Ordenados para que dos personas seguidas tengan tonos bien distintos.
 export const PERSON_COLORS = [

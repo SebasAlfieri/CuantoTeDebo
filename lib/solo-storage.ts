@@ -1,6 +1,6 @@
-import type { Expense, Participant } from '@/types/room';
+import type { Expense, Participant, Transfer } from '@/types/room';
 
-import { isExpense, isParticipant } from './split';
+import { isExpense, isParticipant, isTransfer } from './split';
 
 // El modo "yo solo" guarda todo en este navegador, sin Firebase.
 const STORAGE_KEY = 'cuantotedebo:solo';
@@ -11,15 +11,16 @@ export interface SoloData {
   participants: Participant[];
   expenses: Expense[];
   settled: string[];
+  transfers: Transfer[];
 }
 
-const EMPTY_DATA: SoloData = { participants: [], expenses: [], settled: [] };
+export const EMPTY_SOLO_DATA: SoloData = { participants: [], expenses: [], settled: [], transfers: [] };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 
 const parseSoloData = (value: unknown): SoloData => {
-  if (!isRecord(value)) return EMPTY_DATA;
+  if (!isRecord(value)) return EMPTY_SOLO_DATA;
 
   const participants = Array.isArray(value.participants)
     ? value.participants.filter(isParticipant)
@@ -33,14 +34,18 @@ const parseSoloData = (value: unknown): SoloData => {
     ? value.settled.filter((key): key is string => typeof key === 'string')
     : [];
 
-  return { participants, expenses, settled };
+  const transfers = Array.isArray(value.transfers)
+    ? value.transfers.filter(isTransfer).filter((t) => ids.has(t.fromId) && ids.has(t.toId))
+    : [];
+
+  return { participants, expenses, settled, transfers };
 };
 
 // Convierte cada persona de la versión anterior en una persona con un único gasto.
 const migrateLegacy = (value: unknown): SoloData => {
-  if (!Array.isArray(value)) return EMPTY_DATA;
+  if (!Array.isArray(value)) return EMPTY_SOLO_DATA;
 
-  const data: SoloData = { participants: [], expenses: [], settled: [] };
+  const data: SoloData = { participants: [], expenses: [], settled: [], transfers: [] };
 
   value.forEach((item: unknown) => {
     if (
@@ -75,9 +80,9 @@ export const loadSoloData = (): SoloData => {
     if (stored) return parseSoloData(JSON.parse(stored));
 
     const legacy = window.localStorage.getItem(LEGACY_STORAGE_KEY);
-    return legacy ? migrateLegacy(JSON.parse(legacy)) : EMPTY_DATA;
+    return legacy ? migrateLegacy(JSON.parse(legacy)) : EMPTY_SOLO_DATA;
   } catch {
-    return EMPTY_DATA;
+    return EMPTY_SOLO_DATA;
   }
 };
 

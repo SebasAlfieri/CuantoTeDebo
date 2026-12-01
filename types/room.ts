@@ -14,6 +14,15 @@ export interface Expense {
   createdAt: number;
 }
 
+// Plata que alguien ya le pasó a otro por fuera de la cuenta: cuenta como si la hubiera puesto.
+export interface Transfer {
+  id: string;
+  fromId: string;
+  toId: string;
+  amount: number;
+  createdAt: number;
+}
+
 export interface Room {
   id: string;
   name: string;
@@ -21,6 +30,7 @@ export interface Room {
   expenses: Expense[];
   // Claves (ver getDebtKey) de las deudas marcadas como pagadas.
   settled: string[];
+  transfers: Transfer[];
 }
 
 export interface ParticipantBalance extends Participant {

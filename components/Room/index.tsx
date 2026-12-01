@@ -8,9 +8,11 @@ import { logger } from "@/lib/logger";
 import {
   addExpense,
   addParticipant,
+  addTransfer,
   getRoom,
   removeExpense,
   removeParticipant,
+  removeTransfer,
   setDebtSettled,
   setPaymentInfo,
 } from "@/lib/rooms";
@@ -170,6 +172,10 @@ const Room = ({ roomId }: RoomProps) => {
               expenses: prev.expenses.filter(
                 (e) => e.participantId !== participant.id,
               ),
+              transfers: prev.transfers.filter(
+                (t) =>
+                  t.fromId !== participant.id && t.toId !== participant.id,
+              ),
             }
           : prev,
       );
@@ -212,6 +218,25 @@ const Room = ({ roomId }: RoomProps) => {
           : prev,
       );
     },
+    addTransfer: async (fromId, toId, amount) => {
+      cancelPendingLoads();
+      const transfer = await addTransfer(room.id, fromId, toId, amount);
+      setRoom((prev) =>
+        prev ? { ...prev, transfers: [...prev.transfers, transfer] } : prev,
+      );
+    },
+    removeTransfer: async (transfer) => {
+      cancelPendingLoads();
+      await removeTransfer(room.id, transfer);
+      setRoom((prev) =>
+        prev
+          ? {
+              ...prev,
+              transfers: prev.transfers.filter((t) => t.id !== transfer.id),
+            }
+          : prev,
+      );
+    },
     setPaymentInfo: async (participant, value) => {
       cancelPendingLoads();
       const paymentInfo = await setPaymentInfo(room.id, participant.id, value);
@@ -234,6 +259,7 @@ const Room = ({ roomId }: RoomProps) => {
       participants={room.participants}
       expenses={room.expenses}
       settled={room.settled}
+      transfers={room.transfers}
       actions={actions}
       storageScope={room.id}
       intro={

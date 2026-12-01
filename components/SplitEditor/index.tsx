@@ -25,6 +25,7 @@ import {
 import { getStoredPayerId, storePayerId } from "@/lib/room-storage";
 import {
   AMOUNT_MAX,
+  applyTransfers,
   calculateOptimizedTransactions,
   DESCRIPTION_MAX_LENGTH,
   formatNumber,
@@ -35,7 +36,12 @@ import {
   normalizeName,
   PERSON_NAME_MAX_LENGTH,
 } from "@/lib/split";
-import type { Expense, Participant, ParticipantBalance } from "@/types/room";
+import type {
+  Expense,
+  Participant,
+  ParticipantBalance,
+  Transfer,
+} from "@/types/room";
 
 import AnimatedAmount from "../AnimatedAmount";
 import Avatar from "../Avatar";
@@ -44,6 +50,7 @@ import Button from "../Button";
 import Cafecito from "../Cafecito";
 import CopyIcon from "../CopyIcon";
 import RoomSettlement from "../RoomSettlement";
+import Transfers from "../Transfers";
 import s from "./SplitEditor.module.css";
 
 // Operaciones que cada modo implementa a su manera (Firestore en la sala, el celular en "yo solo").
@@ -58,6 +65,8 @@ export interface SplitEditorActions {
   removeExpense: (expense: Expense) => Promise<void>;
   setPaymentInfo: (participant: Participant, value: string) => Promise<void>;
   setSettled: (debtKey: string, paid: boolean) => Promise<void>;
+  addTransfer: (fromId: string, toId: string, amount: number) => Promise<void>;
+  removeTransfer: (transfer: Transfer) => Promise<void>;
 }
 
 interface SplitEditorProps {
@@ -65,6 +74,7 @@ interface SplitEditorProps {
   participants: Participant[];
   expenses: Expense[];
   settled: string[];
+  transfers: Transfer[];
   actions: SplitEditorActions;
   // Clave para recordar en este navegador a quién se le cargó el último gasto.
   storageScope: string;
@@ -102,6 +112,7 @@ const SplitEditor = ({
   participants,
   expenses,
   settled,
+  transfers,
   actions,
   storageScope,
   intro,
@@ -155,7 +166,9 @@ const SplitEditor = ({
       .reduce((sum, expense) => sum + expense.amount, 0),
   }));
   const totalSpent = balances.reduce((sum, p) => sum + p.amount, 0);
-  const { transactions } = calculateOptimizedTransactions(balances);
+  // Lo que se usa para la cuenta: los pagos ya hechos entre personas cuentan como plata puesta.
+  const settleBalances = applyTransfers(balances, transfers);
+  const { transactions } = calculateOptimizedTransactions(settleBalances);
   const pendingTotal = transactions
     .filter(
       (t) =>
@@ -185,15 +198,17 @@ const SplitEditor = ({
     key: string,
     errorMessage: string,
     action: () => Promise<void>,
-  ) => {
+  ): Promise<boolean> => {
     setPendingAction(key);
     setError(null);
 
     try {
       await action();
+      return true;
     } catch (err) {
       logger.error(errorMessage, err);
       setError(errorMessage);
+      return false;
     } finally {
       setPendingAction(null);
     }
@@ -1013,6 +1028,45 @@ const SplitEditor = ({
                 </ul>
               )}
             </motion.section>
+
+            <motion.section
+              className={s.card}
+              aria-labelledby="transfers-title"
+              variants={itemVariants}
+            >
+              <h2 id="transfers-title" className={s.card__title}>
+                Pagos que ya se hicieron
+              </h2>
+              {participants.length >= 2 ? (
+                <Transfers
+                  participants={participants}
+                  transfers={transfers}
+                  disabled={pendingAction !== null}
+                  onAdd={(fromId, toId, transferAmount) =>
+                    runAction(
+                      "add-transfer",
+                      "No se pudo agregar el pago. Probá de nuevo.",
+                      async () => {
+                        await actions.addTransfer(fromId, toId, transferAmount);
+                        vibrate(12);
+                      },
+                    )
+                  }
+                  onRemove={(transfer) =>
+                    void runAction(
+                      transfer.id,
+                      "No se pudo eliminar el pago. Probá de nuevo.",
+                      () => actions.removeTransfer(transfer),
+                    )
+                  }
+                />
+              ) : (
+                <p className={s.empty}>
+                  Con al menos dos personas, acá podés cargar plata que alguien
+                  ya le pasó a otro.
+                </p>
+              )}
+            </motion.section>
           </div>
 
           <motion.section
@@ -1028,7 +1082,7 @@ const SplitEditor = ({
               <>
                 <div className={s.result}>
                   <RoomSettlement
-                    balances={balances}
+                    balances={settleBalances}
                     settled={settled}
                     onToggleSettled={(debtKey, paid) => {
                       vibrate(paid ? [10, 40, 20] : 8);

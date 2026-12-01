@@ -1,0 +1,293 @@
+.container {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+
+  &__hint {
+    margin: 0;
+    color: var(--text-muted);
+  }
+}
+
+.person {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+
+  &__label {
+    color: var(--text-muted);
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  &__box {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 8px;
+    height: 52px;
+    padding: 0 12px 0 8px;
+    background-color: var(--tint, var(--ground));
+    color: var(--ink, var(--text));
+    border: none;
+    border-radius: var(--radius-sm);
+    font-family: inherit;
+    font-size: 16px;
+    text-align: left;
+    cursor: pointer;
+    transition:
+      background-color 0.3s,
+      color 0.3s,
+      box-shadow 0.2s;
+
+    &:focus-visible {
+      box-shadow: inset 0 0 0 2px var(--ink, var(--accent));
+    }
+
+    &[data-invalid] {
+      box-shadow: inset 0 0 0 2px var(--danger);
+    }
+  }
+
+  &__name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font-weight: 700;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    text-transform: capitalize;
+  }
+
+  &__chevron {
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+
+.picker {
+  overflow: hidden;
+
+  &__list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0;
+    padding: 4px 0;
+    list-style: none;
+  }
+
+  /* Mismas pastillas de persona que en "¿Quién pagó?" */
+  &__tile {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 44px;
+    padding: 0 16px 0 7px;
+    border: none;
+    border-radius: var(--radius-pill);
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition:
+      transform 0.2s var(--spring),
+      background-color 0.2s,
+      color 0.2s;
+
+    &:active {
+      transform: scale(0.92);
+    }
+  }
+}
+
+.amount {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  height: 52px;
+  padding: 0 16px;
+  background-color: var(--tint, var(--ground));
+  border-radius: var(--radius-sm);
+  cursor: text;
+  transition:
+    background-color 0.3s,
+    box-shadow 0.2s;
+
+  &:focus-within {
+    box-shadow: inset 0 0 0 2px var(--ink, var(--accent));
+  }
+
+  &__sign {
+    align-self: center;
+    color: var(--ink, var(--text-muted));
+    font-size: 22px;
+    font-weight: 700;
+  }
+
+  &__input {
+    flex: 1;
+    align-self: stretch;
+    min-width: 0;
+    padding: 0;
+    background: none;
+    color: var(--ink, var(--text));
+    border: none;
+    outline: none;
+    font-family: inherit;
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    appearance: textfield;
+
+    &::placeholder {
+      color: var(--ink, var(--text));
+      opacity: 0.35;
+    }
+
+    &::-webkit-outer-spin-button,
+    &::-webkit-inner-spin-button {
+      margin: 0;
+      appearance: none;
+    }
+  }
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  &__pair {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+  }
+
+  &__arrow {
+    display: inline-grid;
+    flex-shrink: 0;
+    place-items: center;
+    height: 52px;
+    color: var(--text-muted);
+    font-size: 20px;
+  }
+
+  &__row {
+    display: flex;
+    gap: 8px;
+  }
+
+  &__error {
+    margin: 0;
+    color: var(--danger);
+    font-size: 14px;
+    font-weight: 700;
+  }
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  overflow: hidden;
+  border-bottom: 1px dashed var(--control);
+
+  &__view,
+  &__confirm {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 52px;
+  }
+
+  &__confirm {
+    color: var(--danger);
+    font-weight: 700;
+  }
+
+  &__people {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    font-weight: 700;
+  }
+
+  &__name {
+    text-transform: capitalize;
+  }
+
+  &__arrow {
+    color: var(--text-muted);
+    font-weight: 500;
+  }
+
+  &__amount {
+    flex-shrink: 0;
+    font-weight: 800;
+  }
+}
+
+/* Mismo botón rojo de 14px con 36px de área táctil que el de quitar gastos */
+.remove {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: transform 0.15s var(--spring);
+
+  &:active:not(:disabled) {
+    transform: scale(0.88);
+  }
+
+  &:disabled {
+    opacity: 0.4;
+  }
+
+  & svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  & circle {
+    fill: var(--danger);
+  }
+
+  & path {
+    fill: none;
+    stroke: var(--white);
+    stroke-width: 3;
+    stroke-linecap: round;
+  }
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

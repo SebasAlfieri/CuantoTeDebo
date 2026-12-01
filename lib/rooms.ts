@@ -10,7 +10,7 @@ import {
   updateDoc
 } from 'firebase/firestore/lite';
 
-import type { Expense, Participant, Room } from '@/types/room';
+import type { Expense, Participant, Room, Transfer } from '@/types/room';
 
 import { getDb } from './firebase';
 import { isValidPaymentInfo, normalizePaymentInfo } from './payment-info';
@@ -19,6 +19,7 @@ import {
   DESCRIPTION_MAX_LENGTH,
   isExpense,
   isParticipant,
+  isTransfer,
   normalizeName,
   PERSON_NAME_MAX_LENGTH,
   pickColor
@@ -47,6 +48,14 @@ const toStoredExpense = (expense: Expense): Expense => ({
   createdAt: expense.createdAt
 });
 
+const toStoredTransfer = (transfer: Transfer): Transfer => ({
+  id: transfer.id,
+  fromId: transfer.fromId,
+  toId: transfer.toId,
+  amount: transfer.amount,
+  createdAt: transfer.createdAt
+});
+
 const parseRoom = (id: string, data: unknown): Room | null => {
   if (!isRecord(data) || typeof data.name !== 'string') return null;
 
@@ -71,7 +80,20 @@ const parseRoom = (id: string, data: unknown): Room | null => {
     ? data.settled.filter((key): key is string => typeof key === 'string')
     : [];
 
-  return { id, name: data.name, participants: participantsWithPayment, expenses, settled };
+  const transfers = Array.isArray(data.transfers)
+    ? data.transfers
+        .filter(isTransfer)
+        .filter((t) => participantIds.has(t.fromId) && participantIds.has(t.toId))
+    : [];
+
+  return {
+    id,
+    name: data.name,
+    participants: participantsWithPayment,
+    expenses,
+    settled,
+    transfers
+  };
 };
 
 export const getRoom = async (roomId: string): Promise<Room | null> => {
@@ -120,9 +142,12 @@ export const addParticipant = async (room: Room, name: string): Promise<Particip
   return participant;
 };
 
-// Quita a la persona y todos sus gastos en una sola escritura.
+// Quita a la persona, sus gastos y los pagos donde participa en una sola escritura.
 export const removeParticipant = async (room: Room, participant: Participant): Promise<void> => {
   const expenses = room.expenses.filter((e) => e.participantId === participant.id);
+  const transfers = room.transfers.filter(
+    (t) => t.fromId === participant.id || t.toId === participant.id
+  );
 
   await updateDoc(doc(getDb(), ROOMS_COLLECTION, room.id), {
     participants: arrayRemove({
@@ -131,6 +156,7 @@ export const removeParticipant = async (room: Room, participant: Participant): P
       color: participant.color
     }),
     ...(expenses.length > 0 && { expenses: arrayRemove(...expenses.map(toStoredExpense)) }),
+    ...(transfers.length > 0 && { transfers: arrayRemove(...transfers.map(toStoredTransfer)) }),
     [`payments.${participant.id}`]: deleteField(),
     ...touch()
   });
@@ -188,6 +214,29 @@ export const setDebtSettled = async (roomId: string, key: string, paid: boolean)
 export const removeExpense = async (roomId: string, expense: Expense): Promise<void> => {
   await updateDoc(doc(getDb(), ROOMS_COLLECTION, roomId), {
     expenses: arrayRemove(toStoredExpense(expense)),
+    ...touch()
+  });
+};
+
+export const addTransfer = async (
+  roomId: string,
+  fromId: string,
+  toId: string,
+  amount: number
+): Promise<Transfer> => {
+  const transfer: Transfer = { id: createId(), fromId, toId, amount, createdAt: Date.now() };
+
+  await updateDoc(doc(getDb(), ROOMS_COLLECTION, roomId), {
+    transfers: arrayUnion(transfer),
+    ...touch()
+  });
+
+  return transfer;
+};
+
+export const removeTransfer = async (roomId: string, transfer: Transfer): Promise<void> => {
+  await updateDoc(doc(getDb(), ROOMS_COLLECTION, roomId), {
+    transfers: arrayRemove(toStoredTransfer(transfer)),
     ...touch()
   });
 };

@@ -15,7 +15,8 @@ service cloud.firestore {
           && data.expenses is list
           && data.expenses.size() <= 300
           && (!('payments' in data) || (data.payments is map && data.payments.size() <= 30))
-          && (!('settled' in data) || (data.settled is list && data.settled.size() <= 300));
+          && (!('settled' in data) || (data.settled is list && data.settled.size() <= 300))
+          && (!('transfers' in data) || (data.transfers is list && data.transfers.size() <= 100));
       }
 
       // lastActivityAt solo puede ser la hora del servidor (serverTimestamp) de esa misma escritura,
@@ -40,10 +41,10 @@ service cloud.firestore {
         && request.resource.data.participants.size() == 1
         && request.resource.data.expenses.size() == 0;
 
-      // Solo se pueden modificar participantes, gastos, datos de cobro (CBU/CVU/alias), deudas pagadas
-      // y la marca de actividad; el nombre y la fecha de creación quedan fijos.
+      // Solo se pueden modificar participantes, gastos, datos de cobro (CBU/CVU/alias), deudas pagadas,
+      // pagos ya hechos entre personas y la marca de actividad; el nombre y la fecha de creación quedan fijos.
       allow update: if isValidId()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participants', 'expenses', 'payments', 'settled', 'lastActivityAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['participants', 'expenses', 'payments', 'settled', 'transfers', 'lastActivityAt'])
         && hasValidActivity(request.resource.data.diff(resource.data).affectedKeys())
         && hasValidLists(request.resource.data);
 

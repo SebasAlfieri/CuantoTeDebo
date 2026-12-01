@@ -8,7 +8,7 @@ import html2canvas from 'html2canvas';
 
 import useIsMobile from '@/hooks/use-is-mobile';
 import { logger } from '@/lib/logger';
-import { loadSoloData, saveSoloData, type SoloData } from '@/lib/solo-storage';
+import { EMPTY_SOLO_DATA, loadSoloData, saveSoloData, type SoloData } from '@/lib/solo-storage';
 import { createId, pickColor, PERSON_NAME_MAX_LENGTH } from '@/lib/split';
 import type { Participant } from '@/types/room';
 
@@ -120,7 +120,10 @@ const Calc = () => {
           ? {
               ...prev,
               participants: prev.participants.filter((p) => p.id !== participant.id),
-              expenses: prev.expenses.filter((e) => e.participantId !== participant.id)
+              expenses: prev.expenses.filter((e) => e.participantId !== participant.id),
+              transfers: prev.transfers.filter(
+                (t) => t.fromId !== participant.id && t.toId !== participant.id
+              )
             }
           : prev
       );
@@ -146,6 +149,15 @@ const Calc = () => {
           : prev
       );
     },
+    addTransfer: async (fromId, toId, amount) => {
+      const transfer = { id: createId(), fromId, toId, amount, createdAt: Date.now() };
+      setData((prev) => (prev ? { ...prev, transfers: [...prev.transfers, transfer] } : prev));
+    },
+    removeTransfer: async (transfer) => {
+      setData((prev) =>
+        prev ? { ...prev, transfers: prev.transfers.filter((t) => t.id !== transfer.id) } : prev
+      );
+    },
     setPaymentInfo: async (participant, value) => {
       setData((prev) =>
         prev
@@ -166,6 +178,7 @@ const Calc = () => {
       participants={data.participants}
       expenses={data.expenses}
       settled={data.settled}
+      transfers={data.transfers}
       actions={actions}
       storageScope="solo"
       intro={
@@ -189,7 +202,7 @@ const Calc = () => {
                   variant="danger"
                   size="sm"
                   onClick={() => {
-                    setData({ participants: [], expenses: [], settled: [] });
+                    setData(EMPTY_SOLO_DATA);
                     setIsConfirmingReset(false);
                   }}>
                   Sí
