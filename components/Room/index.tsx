@@ -105,10 +105,11 @@ const Room = ({ roomId }: RoomProps) => {
 
   const handleShare = async () => {
     try {
+      // El link va dentro del texto: algunas apps (WhatsApp) ignoran el campo url
+      // cuando también hay texto, y el mensaje llegaba sin link para tocar.
       await navigator.share({
         title: room?.name ?? "¿Cuánto Te Debo?",
-        text: `Sumate a "${room?.name ?? "la sala"}" y cargá lo que gastaste`,
-        url: shareUrl,
+        text: `Sumate a "${room?.name ?? "la sala"}" y cargá lo que gastaste: ${shareUrl}`,
       });
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") return;
