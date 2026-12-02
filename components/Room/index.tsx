@@ -73,7 +73,11 @@ const Room = ({ roomId }: RoomProps) => {
 
   useEffect(() => {
     setShareUrl(`${window.location.origin}/sala/${roomId}`);
-    setCanNativeShare(typeof navigator.share === "function");
+    // Menú de compartir solo en pantallas táctiles (celular/tablet); en la compu se copia el link.
+    setCanNativeShare(
+      typeof navigator.share === "function" &&
+        window.matchMedia("(pointer: coarse)").matches,
+    );
     void loadRoom();
   }, [roomId, loadRoom]);
 
@@ -295,7 +299,11 @@ const Room = ({ roomId }: RoomProps) => {
                   exit={{ opacity: 0, y: -6 }}
                   transition={{ duration: 0.15 }}
                 >
-                  {isCopied ? "✓ Copiado" : "Invitar"}
+                  {isCopied
+                    ? "✓ Copiado"
+                    : canNativeShare
+                      ? "Invitar"
+                      : "Copiar link"}
                 </motion.span>
               </AnimatePresence>
             </button>
