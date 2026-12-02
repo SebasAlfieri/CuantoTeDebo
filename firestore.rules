@@ -52,6 +52,18 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // "Salas activas" de quien inició sesión con Google (opcional). Cada persona solo ve y edita
+    // su propio documento: un mapa { [roomId]: { name, visitedAt } } de hasta 50 salas.
+    match /users/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow list, delete: if false;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['rooms'])
+        && request.resource.data.rooms is map
+        && request.resource.data.rooms.size() <= 50;
+    }
+
     // Todo lo demás queda cerrado.
     match /{document=**} {
       allow read, write: if false;

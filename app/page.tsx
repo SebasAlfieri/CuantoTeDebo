@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { Cafecito, RoomCreate } from "@/components";
+import { Cafecito, RecentRooms, RoomCreate } from "@/components";
 import { PERSON_COLORS, getPersonTone } from "@/lib/split";
 
 import s from "./page.module.css";
@@ -64,6 +64,8 @@ export default function Home() {
             <path d="M9 6l6 6-6 6" />
           </svg>
         </Link>
+
+        <RecentRooms />
       </div>
 
       <div className={s.support}>

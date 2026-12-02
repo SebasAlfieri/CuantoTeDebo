@@ -1,4 +1,4 @@
-import { getApp, getApps, initializeApp } from 'firebase/app';
+import { getApp, getApps, initializeApp, type FirebaseApp } from 'firebase/app';
 import { getFirestore, type Firestore } from 'firebase/firestore/lite';
 
 // Configuración pública del SDK web (no es un secreto). Se lee de .env.local.
@@ -13,15 +13,16 @@ const firebaseConfig = {
 
 let db: Firestore | null = null;
 
-// Inicialización perezosa: solo se crea la app cuando una sala la necesita.
-export const getDb = (): Firestore => {
-  if (db) return db;
-
+// Inicialización perezosa: solo se crea la app cuando una sala (o el inicio de sesión) la necesita.
+export const getFirebaseApp = (): FirebaseApp => {
   if (!firebaseConfig.apiKey || !firebaseConfig.projectId) {
     throw new Error('Falta la configuración de Firebase (NEXT_PUBLIC_FIREBASE_*).');
   }
 
-  const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
-  db = getFirestore(app);
+  return getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
+};
+
+export const getDb = (): Firestore => {
+  db ??= getFirestore(getFirebaseApp());
   return db;
 };

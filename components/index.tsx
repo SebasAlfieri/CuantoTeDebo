@@ -6,6 +6,7 @@ export { default as Cafecito } from "./Cafecito";
 export { default as Calc } from "./Calc";
 export { default as CopyIcon } from "./CopyIcon";
 export { default as Footer } from "./Footer";
+export { default as RecentRooms } from "./RecentRooms";
 export { default as Room } from "./Room";
 export { default as RoomCreate } from "./RoomCreate";
 export { default as RoomSettlement } from "./RoomSettlement";

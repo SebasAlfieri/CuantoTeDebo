@@ -36,10 +36,17 @@
 }
 
 html {
+  /* Sin barra de scroll visible (se sigue scrolleando igual): así la página no se corre
+     cuando aparece ni deja una franja vacía a la derecha */
+  scrollbar-width: none;
   background-color: var(--ground);
   color: var(--text);
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
+}
+
+html::-webkit-scrollbar {
+  display: none;
 }
 
 body {

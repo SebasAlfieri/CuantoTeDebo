@@ -16,6 +16,7 @@ import {
   setDebtSettled,
   setPaymentInfo,
 } from "@/lib/rooms";
+import { forgetRoomVisit, recordRoomVisit } from "@/lib/user-rooms";
 import type { Room as RoomData } from "@/types/room";
 
 import BackLink from "../BackLink";
@@ -50,6 +51,9 @@ const Room = ({ roomId }: RoomProps) => {
       if (requestId !== requestIdRef.current) return;
       setRoom(data);
       setStatus(data ? "ready" : "not-found");
+      // Para "Salas activas" en el inicio; una sala que ya no existe sale de la lista.
+      if (data) recordRoomVisit(data.id, data.name);
+      else forgetRoomVisit(roomId);
       setNotice(null);
     } catch (err) {
       if (requestId !== requestIdRef.current) return;
