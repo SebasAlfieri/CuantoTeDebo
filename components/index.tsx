@@ -13,3 +13,4 @@ export { default as RoomCreate } from "./RoomCreate";
 export { default as RoomSettlement } from "./RoomSettlement";
 export { default as SplitEditor } from "./SplitEditor";
 export { default as Transfers } from "./Transfers";
+export { default as WhoDialog } from "./WhoDialog";

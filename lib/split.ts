@@ -13,6 +13,10 @@ export const createId = (): string =>
 
 export const normalizeName = (value: string): string => value.trim().replace(/\s+/g, ' ');
 
+// "Caly", "Caly y Maru", "Caly, Maru y Seba".
+export const joinNames = (names: string[]): string =>
+  names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`;
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 

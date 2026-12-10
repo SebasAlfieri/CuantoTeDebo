@@ -87,13 +87,18 @@ const parseRoom = (id: string, data: unknown): Room | null => {
         .filter((t) => participantIds.has(t.fromId) && participantIds.has(t.toId))
     : [];
 
+  const ready = Array.isArray(data.ready)
+    ? data.ready.filter((rid): rid is string => typeof rid === 'string' && participantIds.has(rid))
+    : [];
+
   return {
     id,
     name: data.name,
     participants: participantsWithPayment,
     expenses,
     settled,
-    transfers
+    transfers,
+    ready
   };
 };
 
@@ -159,6 +164,7 @@ export const removeParticipant = async (room: Room, participant: Participant): P
     ...(expenses.length > 0 && { expenses: arrayRemove(...expenses.map(toStoredExpense)) }),
     ...(transfers.length > 0 && { transfers: arrayRemove(...transfers.map(toStoredTransfer)) }),
     [`payments.${participant.id}`]: deleteField(),
+    ready: arrayRemove(participant.id),
     ...touch()
   });
 };
@@ -197,8 +203,10 @@ export const addExpense = async (
     createdAt: Date.now()
   };
 
+  // Si la persona ya había avisado "ya cargué todo", el aviso se cae: sus gastos cambiaron.
   await updateDoc(doc(getDb(), ROOMS_COLLECTION, roomId), {
     expenses: arrayUnion(expense),
+    ready: arrayRemove(participantId),
     ...touch()
   });
 
@@ -215,6 +223,19 @@ export const setDebtSettled = async (roomId: string, key: string, paid: boolean)
 export const removeExpense = async (roomId: string, expense: Expense): Promise<void> => {
   await updateDoc(doc(getDb(), ROOMS_COLLECTION, roomId), {
     expenses: arrayRemove(toStoredExpense(expense)),
+    ready: arrayRemove(expense.participantId),
+    ...touch()
+  });
+};
+
+// Marca (o desmarca) que una persona ya cargó todos sus gastos.
+export const setReady = async (
+  roomId: string,
+  participantId: string,
+  ready: boolean
+): Promise<void> => {
+  await updateDoc(doc(getDb(), ROOMS_COLLECTION, roomId), {
+    ready: ready ? arrayUnion(participantId) : arrayRemove(participantId),
     ...touch()
   });
 };
@@ -267,6 +288,7 @@ export const updateExpense = async (
 
     transaction.update(ref, {
       expenses: expenses.map((item, i) => (i === index ? updated : item)),
+      ready: arrayRemove(expense.participantId),
       ...touch()
     });
   });

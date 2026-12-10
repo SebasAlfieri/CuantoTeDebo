@@ -31,6 +31,7 @@ import {
   formatNumber,
   getDebtKey,
   getPersonTone,
+  joinNames,
   MAX_EXPENSES,
   MAX_PARTICIPANTS,
   normalizeName,
@@ -75,6 +76,17 @@ export interface SplitEditorActions {
   removeTransfer: (transfer: Transfer) => Promise<void>;
 }
 
+// "Ya cargué todo": solo en las salas compartidas (en "yo solo" no hace falta).
+export interface SplitEditorReadiness {
+  ready: string[];
+  // Quién sos en esta sala; null si no elegiste (o solo estás mirando).
+  meId: string | null;
+  onSetReady: (participantId: string, ready: boolean) => Promise<void>;
+  // Avisar por WhatsApp (o compartir) a los que faltan.
+  // Devuelve true si copió el mensaje (en la compu), para mostrar el aviso de copiado.
+  onRemind: (names: string[]) => Promise<boolean>;
+}
+
 interface SplitEditorProps {
   title: string;
   participants: Participant[];
@@ -90,6 +102,7 @@ interface SplitEditorProps {
   expensesAction?: ReactNode;
   resultActions?: ReactNode;
   resultCaptureId?: string;
+  readiness?: SplitEditorReadiness;
 }
 
 const COPIED_FEEDBACK_MS = 2000;
@@ -126,6 +139,7 @@ const SplitEditor = ({
   expensesAction,
   resultActions,
   resultCaptureId,
+  readiness,
 }: SplitEditorProps) => {
   const [selectedPayerId, setSelectedPayerId] = useState<string | null>(null);
   const [isAddingPerson, setIsAddingPerson] = useState(false);
@@ -146,10 +160,25 @@ const SplitEditor = ({
     personId: string;
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [isRemindCopied, setIsRemindCopied] = useState(false);
 
   useEffect(() => {
     setSelectedPayerId(getStoredPayerId(storageScope));
   }, [storageScope]);
+
+  // Al elegir quién sos, queda elegido en "¿Quién pagó?" para cargar lo tuyo más rápido.
+  const meId = readiness?.meId ?? null;
+  useEffect(() => {
+    if (!meId) return;
+    storePayerId(storageScope, meId);
+    setSelectedPayerId(meId);
+  }, [meId, storageScope]);
+
+  useEffect(() => {
+    if (!isRemindCopied) return;
+    const timer = setTimeout(() => setIsRemindCopied(false), COPIED_FEEDBACK_MS);
+    return () => clearTimeout(timer);
+  }, [isRemindCopied]);
 
   useEffect(() => {
     if (!copiedPaymentId) return;
@@ -182,6 +211,13 @@ const SplitEditor = ({
         !settled.includes(getDebtKey(t.debtor.id, t.creditor.id, t.amount)),
     )
     .reduce((sum, t) => sum + t.amount, 0);
+
+  const readyIds = new Set(readiness?.ready ?? []);
+  const isReady = (id: string) => readyIds.has(id);
+  const missing = participants.filter((p) => !isReady(p.id));
+  const me = participants.find((p) => p.id === meId) ?? null;
+  const showReadiness = Boolean(readiness) && participants.length >= 2;
+  const showDock = Boolean(readiness && me && !isReady(me.id));
 
   const normalizedPaymentDraft = normalizePaymentInfo(paymentDraft);
   const isPaymentDraftValid =
@@ -344,6 +380,16 @@ const SplitEditor = ({
       () => actions.updateExpense(expense, newAmount, newDescription),
     );
 
+  const handleSetReady = (participantId: string, ready: boolean) => {
+    if (!readiness || pendingAction) return;
+    if (ready) vibrate([10, 40, 20]);
+    void runAction(
+      `ready-${participantId}`,
+      "No se pudo guardar. Probá de nuevo.",
+      () => readiness.onSetReady(participantId, ready),
+    );
+  };
+
   const handleRemoveExpense = async (expense: Expense) => {
     if (pendingAction) return;
 
@@ -408,7 +454,7 @@ const SplitEditor = ({
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className={s.page}>
+      <div className={cs(s.page, { [s["page--dock"]]: showDock })}>
         <header className={s.hero}>
           <div className={s.hero__inner}>
             <div className={s.hero__bar}>
@@ -427,7 +473,10 @@ const SplitEditor = ({
                     .map((participant, index) => (
                       <motion.span
                         key={participant.id}
-                        className={s.crew__face}
+                        className={cs(s.crew__face, {
+                          [s["crew__face--ready"]]:
+                            showReadiness && isReady(participant.id),
+                        })}
                         initial={{ scale: 0.5, opacity: 0 }}
                         animate={{ scale: 1, opacity: 1 }}
                         transition={{
@@ -441,6 +490,9 @@ const SplitEditor = ({
                           name={participant.name}
                           color={participant.color}
                         />
+                        {showReadiness && isReady(participant.id) && (
+                          <span className={s.crew__check}>✓</span>
+                        )}
                       </motion.span>
                     ))}
                   {participants.length > MAX_FACES && (
@@ -456,7 +508,9 @@ const SplitEditor = ({
                   {participants.length === 1 ? "persona" : "personas"} · $
                   {formatNumber(totalSpent)}
                 </b>
-                {transactions.length === 0
+                {showReadiness && missing.length > 0
+                  ? `${participants.length - missing.length} de ${participants.length} ya cargaron todo`
+                  : transactions.length === 0
                   ? participants.length < 2
                     ? "Sumá a los que participan"
                     : "Nadie le debe nada a nadie"
@@ -761,7 +815,11 @@ const SplitEditor = ({
                     return (
                       <li
                         key={participant.id}
-                        className={cs(s.row, { [s["row--open"]]: isOpen })}
+                        className={cs(s.row, {
+                          [s["row--open"]]: isOpen,
+                          [s["row--ready"]]:
+                            readiness && isReady(participant.id),
+                        })}
                       >
                         <AnimatePresence>
                           {lastAdded?.personId === participant.id && (
@@ -792,7 +850,14 @@ const SplitEditor = ({
                             color={participant.color}
                           />
                           <span className={s.row__who}>
-                            <b className={s.capitalize}>{participant.name}</b>
+                            <b className={s.row__name}>
+                              <span className={s.capitalize}>
+                                {participant.name}
+                              </span>
+                              {readiness && isReady(participant.id) && (
+                                <span className={s.ready}>✓ Listo</span>
+                              )}
+                            </b>
                             <small>
                               {personExpenses.length === 0
                                 ? "Todavía no puso nada"
@@ -1031,21 +1096,49 @@ const SplitEditor = ({
                                     </div>
                                   </div>
                                 ) : (
-                                  <button
-                                    type="button"
-                                    className={cs(
-                                      s.textButton,
-                                      s["textButton--danger"],
-                                    )}
-                                    onClick={() =>
-                                      setConfirmRemoveId(participant.id)
-                                    }
-                                  >
-                                    Quitar a{" "}
-                                    <span className={s.capitalize}>
-                                      {participant.name}
-                                    </span>
-                                  </button>
+                                  // Quitar a la izquierda, finalizar carga a la derecha
+                                  <div className={s.detail__foot}>
+                                    <button
+                                      type="button"
+                                      className={cs(
+                                        s.textButton,
+                                        s["textButton--danger"],
+                                      )}
+                                      onClick={() =>
+                                        setConfirmRemoveId(participant.id)
+                                      }
+                                    >
+                                      Quitar a{" "}
+                                      <span className={s.capitalize}>
+                                        {participant.name}
+                                      </span>
+                                    </button>
+                                  {readiness &&
+                                    (isReady(participant.id) ? (
+                                      <button
+                                        type="button"
+                                        className={s.done}
+                                        disabled={pendingAction !== null}
+                                        // Tocarlo de nuevo lo deshace
+                                        title="Tocá para deshacer"
+                                        aria-label={`${participant.name} ya cargó todo. Tocá para deshacer`}
+                                        onClick={() => handleSetReady(participant.id, false)}
+                                      >
+                                        {participant.id === meId ? "Ya cargué todo" : "Ya cargó todo"} ✓
+                                      </button>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        className={s.finish}
+                                        disabled={pendingAction !== null}
+                                        onClick={() =>
+                                          handleSetReady(participant.id, true)
+                                        }
+                                      >
+                                        Todo listo
+                                      </button>
+                                    ))}
+                                  </div>
                                 )}
                               </div>
                             </motion.div>
@@ -1107,6 +1200,51 @@ const SplitEditor = ({
             <h2 id="result-title" className={s.card__title}>
               La cuenta
             </h2>
+            {showReadiness && readiness && (
+              <div
+                className={cs(s.waiting, {
+                  [s["waiting--done"]]: missing.length === 0,
+                })}
+                data-capture="remove"
+              >
+                {missing.length === 0 ? (
+                  <p>✓ Están todos. Ya pueden pagarse.</p>
+                ) : (
+                  <>
+                    <p>
+                      Falta{missing.length > 1 ? "n" : ""} confirmar{" "}
+                      {/* Cada nombre en mayúscula, sin tocar las "y" y comas de joinNames */}
+                      <b>
+                        {joinNames(missing.map((p) => p.id))
+                          .split(/(, | y )/)
+                          .map((part) => {
+                            const person = missing.find((p) => p.id === part);
+                            return person ? (
+                              <span key={part} className={s.capitalize}>
+                                {person.name}
+                              </span>
+                            ) : (
+                              part
+                            );
+                          })}
+                      </b>
+                      : la cuenta puede cambiar.
+                    </p>
+                    <button
+                      type="button"
+                      className={s.waiting__remind}
+                      onClick={() =>
+                        void readiness
+                          .onRemind(missing.map((p) => p.name))
+                          .then((copied) => copied && setIsRemindCopied(true))
+                      }
+                    >
+                      Avisar
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
             {balances.length >= 2 ? (
               <>
                 <div className={s.result}>
@@ -1143,6 +1281,44 @@ const SplitEditor = ({
           </motion.footer>
         </motion.div>
       </div>
+      <AnimatePresence>
+        {isRemindCopied && (
+          <motion.p
+            className={cs(s.toast, { [s["toast--above-dock"]]: showDock })}
+            role="status"
+            initial={{ y: 16, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 16, opacity: 0 }}
+            transition={{ duration: 0.2 }}
+          >
+            ✓ Copiado al portapapeles
+          </motion.p>
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {showDock && me && (
+          <motion.div
+            className={s.dock}
+            initial={{ y: 96, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 96, opacity: 0 }}
+            transition={{ type: "spring", stiffness: 420, damping: 34 }}
+          >
+            <p className={s.dock__text}>
+              <b>¿Ya cargaste todo?</b>
+              <span>Tocá cuando hayas sumado tus gastos</span>
+            </p>
+            <button
+              type="button"
+              className={s.dock__button}
+              disabled={pendingAction !== null}
+              onClick={() => handleSetReady(me.id, true)}
+            >
+              Listo
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
       <ExpenseDialog
         expense={viewingExpense}
         payerName={

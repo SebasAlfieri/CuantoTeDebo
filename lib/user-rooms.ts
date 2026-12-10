@@ -3,7 +3,13 @@ import { deleteField, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore/
 import { getCurrentUser } from './auth';
 import { getDb } from './firebase';
 import { logger } from './logger';
-import { forgetRoom, rememberRoom, setRecentRoomIcon, type RecentRoom } from './room-storage';
+import {
+  forgetRoom,
+  rememberRoom,
+  setRecentRoomIcon,
+  storeMe,
+  type RecentRoom
+} from './room-storage';
 
 // "Salas activas" de quien inició sesión, en users/{uid}: un mapa { [roomId]: { name, visitedAt } }.
 // Un solo documento por persona: 1 lectura al abrir el inicio, 1 escritura por sala visitada.
@@ -61,6 +67,31 @@ export const removeCloudRooms = async (uid: string, roomIds: string[]): Promise<
     doc(getDb(), USERS_COLLECTION, uid),
     Object.fromEntries(roomIds.map((id) => [`rooms.${id}`, deleteField()]))
   );
+};
+
+// Quién sos en una sala según tu cuenta (1 lectura). Solo se consulta si este navegador no lo sabe.
+export const getCloudRoomMe = async (roomId: string): Promise<string | null> => {
+  const user = await getCurrentUser();
+  if (!user) return null;
+  const snapshot = await getDoc(doc(getDb(), USERS_COLLECTION, user.uid));
+  const room: unknown = snapshot.data()?.rooms?.[roomId];
+  return isRecord(room) && typeof room.me === 'string' ? room.me : null;
+};
+
+// Guarda quién sos en la sala, acá y (si hay sesión) en la cuenta. El merge no pisa nombre ni ícono.
+export const saveRoomMe = (roomId: string, participantId: string): void => {
+  storeMe(roomId, participantId);
+  void getCurrentUser()
+    .then(
+      (user) =>
+        user &&
+        setDoc(
+          doc(getDb(), USERS_COLLECTION, user.uid),
+          { rooms: { [roomId]: { me: participantId } } },
+          { merge: true }
+        )
+    )
+    .catch((err: unknown) => logger.error('No se pudo guardar quién sos en la cuenta', err));
 };
 
 // Guarda la visita en este navegador y, si hay sesión iniciada, también en la cuenta.

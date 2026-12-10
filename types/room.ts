@@ -31,6 +31,8 @@ export interface Room {
   // Claves (ver getDebtKey) de las deudas marcadas como pagadas.
   settled: string[];
   transfers: Transfer[];
+  // IDs de quienes avisaron que ya cargaron todos sus gastos.
+  ready: string[];
 }
 
 export interface ParticipantBalance extends Participant {

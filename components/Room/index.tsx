@@ -1,7 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import {
+  animate,
+  AnimatePresence,
+  motion,
+  useMotionValue,
+} from "framer-motion";
 import cs from "classnames";
 
 import { logger } from "@/lib/logger";
@@ -16,13 +21,23 @@ import {
   removeTransfer,
   setDebtSettled,
   setPaymentInfo,
+  setReady,
 } from "@/lib/rooms";
-import { forgetRoomVisit, recordRoomVisit } from "@/lib/user-rooms";
+import { getStoredMe } from "@/lib/room-storage";
+import { MAX_PARTICIPANTS } from "@/lib/split";
+import {
+  forgetRoomVisit,
+  getCloudRoomMe,
+  recordRoomVisit,
+  saveRoomMe,
+} from "@/lib/user-rooms";
 import type { Room as RoomData } from "@/types/room";
 
+import Avatar from "../Avatar";
 import BackLink from "../BackLink";
 import Button from "../Button";
 import SplitEditor, { type SplitEditorActions } from "../SplitEditor";
+import WhoDialog from "../WhoDialog";
 import s from "./Room.module.css";
 
 type LoadStatus = "loading" | "ready" | "not-found" | "error";
@@ -41,7 +56,12 @@ const Room = ({ roomId }: RoomProps) => {
   const [canNativeShare, setCanNativeShare] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  // Quién sos en esta sala: ID de tu persona, "" si solo mirás, null si todavía no se sabe.
+  const [meId, setMeId] = useState<string | null>(null);
+  const [isWhoOpen, setIsWhoOpen] = useState(false);
+  const [isWhoPending, setIsWhoPending] = useState(false);
   const requestIdRef = useRef(0);
+  const meCheckedRef = useRef<string | null>(null);
 
   const loadRoom = useCallback(async () => {
     const requestId = ++requestIdRef.current;
@@ -93,6 +113,55 @@ const Room = ({ roomId }: RoomProps) => {
       document.removeEventListener("visibilitychange", handleVisibility);
   }, [loadRoom]);
 
+  // Una vez por sala: quién sos sale de este navegador, si no de tu cuenta, y si no se pregunta.
+  // Nunca te suma solo (si entraste último te podrían haber cargado ya y quedarías repetido).
+  useEffect(() => {
+    if (!room || meCheckedRef.current === room.id) return;
+    meCheckedRef.current = room.id;
+    const participantIds = room.participants.map((p) => p.id);
+    const isKnown = (id: string | null): id is string =>
+      id === "" || (id !== null && participantIds.includes(id));
+
+    const local = getStoredMe(room.id);
+    if (isKnown(local)) {
+      setMeId(local);
+      return;
+    }
+    void getCloudRoomMe(room.id)
+      .catch((err: unknown) => {
+        logger.error("No se pudo leer quién sos en la cuenta", err);
+        return null;
+      })
+      .then((cloud) => {
+        if (isKnown(cloud)) {
+          saveRoomMe(room.id, cloud);
+          setMeId(cloud);
+        } else {
+          setIsWhoOpen(true);
+        }
+      });
+  }, [room]);
+
+  // Gira mientras actualiza y, al terminar, completa la vuelta en curso en vez de saltar a 0.
+  const refreshRotate = useMotionValue(0);
+  useEffect(() => {
+    if (!isRefreshing) return;
+    const spin = animate(refreshRotate, [0, 360], {
+      duration: 0.8,
+      ease: "linear",
+      repeat: Infinity,
+    });
+    return () => {
+      spin.stop();
+      const angle = refreshRotate.get() % 360;
+      refreshRotate.set(angle);
+      void animate(refreshRotate, 360, {
+        duration: 0.3 + ((360 - angle) / 360) * 0.4,
+        ease: "easeOut",
+      });
+    };
+  }, [isRefreshing, refreshRotate]);
+
   useEffect(() => {
     if (!isCopied) return;
     const timer = setTimeout(() => setIsCopied(false), COPIED_FEEDBACK_MS);
@@ -105,6 +174,27 @@ const Room = ({ roomId }: RoomProps) => {
       setIsCopied(true);
     } catch {
       setNotice("No se pudo copiar. Copiá el link manualmente.");
+    }
+  };
+
+  // En el celular abre el menú de compartir; en la compu copia el texto. Devuelve true si lo copió.
+  const shareText = async (text: string): Promise<boolean> => {
+    if (canNativeShare) {
+      try {
+        await navigator.share({ text });
+      } catch (err) {
+        if (!(err instanceof DOMException && err.name === "AbortError")) {
+          setNotice("No se pudo abrir el menú para compartir.");
+        }
+      }
+      return false;
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      setNotice("No se pudo copiar el mensaje.");
+      return false;
     }
   };
 
@@ -186,6 +276,7 @@ const Room = ({ roomId }: RoomProps) => {
                 (t) =>
                   t.fromId !== participant.id && t.toId !== participant.id,
               ),
+              ready: prev.ready.filter((id) => id !== participant.id),
             }
           : prev,
       );
@@ -199,7 +290,13 @@ const Room = ({ roomId }: RoomProps) => {
         description,
       );
       setRoom((prev) =>
-        prev ? { ...prev, expenses: [...prev.expenses, expense] } : prev,
+        prev
+          ? {
+              ...prev,
+              expenses: [...prev.expenses, expense],
+              ready: prev.ready.filter((id) => id !== participantId),
+            }
+          : prev,
       );
     },
     updateExpense: async (expense, amount, description) => {
@@ -212,6 +309,7 @@ const Room = ({ roomId }: RoomProps) => {
               expenses: prev.expenses.map((e) =>
                 e.id === expense.id ? updated : e,
               ),
+              ready: prev.ready.filter((id) => id !== expense.participantId),
             }
           : prev,
       );
@@ -224,6 +322,7 @@ const Room = ({ roomId }: RoomProps) => {
           ? {
               ...prev,
               expenses: prev.expenses.filter((e) => e.id !== expense.id),
+              ready: prev.ready.filter((id) => id !== expense.participantId),
             }
           : prev,
       );
@@ -277,15 +376,98 @@ const Room = ({ roomId }: RoomProps) => {
     },
   };
 
+  const me = room.participants.find((p) => p.id === meId) ?? null;
+
+  const chooseMe = (participantId: string) => {
+    saveRoomMe(room.id, participantId);
+    setMeId(participantId);
+    setIsWhoOpen(false);
+  };
+
+  const handleAddMe = async (name: string): Promise<string | null> => {
+    if (room.participants.length >= MAX_PARTICIPANTS) {
+      return "La sala llegó al máximo de personas.";
+    }
+    setIsWhoPending(true);
+    try {
+      const participant = await actions.addPerson(name);
+      chooseMe(participant.id);
+      return null;
+    } catch (err) {
+      logger.error("No se pudo sumar a la persona", err);
+      return "No se pudo sumarte. Probá de nuevo.";
+    } finally {
+      setIsWhoPending(false);
+    }
+  };
+
   return (
-    <SplitEditor
-      title={room.name}
-      participants={room.participants}
-      expenses={room.expenses}
-      settled={room.settled}
-      transfers={room.transfers}
-      actions={actions}
-      storageScope={room.id}
+    <>
+      <SplitEditor
+        title={room.name}
+        participants={room.participants}
+        expenses={room.expenses}
+        settled={room.settled}
+        transfers={room.transfers}
+        actions={actions}
+        storageScope={room.id}
+        readiness={{
+          ready: room.ready,
+          meId: me?.id ?? null,
+          onSetReady: async (participantId, ready) => {
+            cancelPendingLoads();
+            await setReady(room.id, participantId, ready);
+            setRoom((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    ready: ready
+                      ? [
+                        ...prev.ready.filter((id) => id !== participantId),
+                        participantId,
+                      ]
+                      : prev.ready.filter((id) => id !== participantId),
+                  }
+                : prev,
+            );
+          },
+          // Un nombre por renglón, en orden alfabético, para que se lea como lista en WhatsApp.
+          onRemind: (names) =>
+            shareText(
+              [
+                `Falta que confirmen su carga en "${room.name}":`,
+                ...[...names]
+                  .sort((a, b) => a.localeCompare(b, "es"))
+                  .map((name) => `- ${name.charAt(0).toUpperCase()}${name.slice(1)}`),
+                "",
+                `Cuando terminen, toquen "Listo": ${shareUrl}`,
+              ].join("\n"),
+            ),
+        }}
+        headerAction={
+          <button
+            type="button"
+            className={s.me}
+            onClick={() => setIsWhoOpen(true)}
+            aria-label={
+              me ? `Sos ${me.name}. Cambiar quién sos` : "Elegir quién sos"
+            }
+          >
+            {me ? (
+              <>
+                <Avatar name={me.name} color={me.color} size="sm" />
+                <span className={s.me__name}>
+                Sos <span className={s.capitalize}>{me.name}</span>
+              </span>
+            </>
+          ) : (
+            <span className={s.me__name}>¿Quién sos?</span>
+          )}
+          <svg className={s.me__chevron} viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 9l6 6 6-6" />
+          </svg>
+        </button>
+      }
       intro={
         <>
           <div className={s.share}>
@@ -353,12 +535,7 @@ const Room = ({ roomId }: RoomProps) => {
           <motion.span
             className={s.refresh__icon}
             aria-hidden="true"
-            animate={isRefreshing ? { rotate: 360 } : { rotate: 0 }}
-            transition={
-              isRefreshing
-                ? { repeat: Infinity, duration: 0.8, ease: "linear" }
-                : { duration: 0 }
-            }
+            style={{ rotate: refreshRotate }}
           >
             ↻
           </motion.span>
@@ -366,6 +543,21 @@ const Room = ({ roomId }: RoomProps) => {
         </button>
       }
     />
+    <WhoDialog
+      open={isWhoOpen}
+      participants={room.participants}
+      currentId={me?.id ?? null}
+      disabled={isWhoPending}
+      onPick={chooseMe}
+      onAdd={handleAddMe}
+      onWatch={() => {
+        saveRoomMe(room.id, "");
+        setMeId("");
+        setIsWhoOpen(false);
+      }}
+      onClose={() => setIsWhoOpen(false)}
+    />
+    </>
   );
 };
 

@@ -183,3 +183,60 @@
     opacity: 0.55;
   }
 }
+
+/* "Sos Caly ▾" arriba a la derecha: para cambiar quién sos en esta sala */
+.me {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 60%;
+  height: 40px;
+  padding: 0 10px 0 4px;
+  background-color: rgba(255, 255, 255, 0.16);
+  color: var(--white);
+  border: none;
+  border-radius: var(--radius-pill);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  transition:
+    transform 0.15s var(--spring),
+    background-color 0.2s;
+
+  &:hover {
+    background-color: rgba(255, 255, 255, 0.24);
+  }
+
+  &:active {
+    transform: scale(0.94);
+  }
+
+  &__name {
+    overflow: hidden;
+    padding-left: 6px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  /* Con avatar el texto va más pegado */
+  & > span:first-child + .me__name {
+    padding-left: 0;
+  }
+
+  &__chevron {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+
+.capitalize {
+  text-transform: capitalize;
+}

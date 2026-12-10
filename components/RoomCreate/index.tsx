@@ -7,6 +7,7 @@ import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { logger } from '@/lib/logger';
 import { storePayerId } from '@/lib/room-storage';
 import { createRoom, ROOM_NAME_MAX_LENGTH } from '@/lib/rooms';
+import { saveRoomMe } from '@/lib/user-rooms';
 import { normalizeName, PERSON_NAME_MAX_LENGTH } from '@/lib/split';
 
 import Button from '../Button';
@@ -33,6 +34,8 @@ const RoomCreate = () => {
     try {
       const { roomId, participantId } = await createRoom(roomName, personName);
       storePayerId(roomId, participantId);
+      // Quien crea la sala ya se anotó con su nombre: no hace falta preguntarle quién es.
+      saveRoomMe(roomId, participantId);
       router.push(`/sala/${roomId}`);
     } catch (err) {
       logger.error('No se pudo crear la sala', err);

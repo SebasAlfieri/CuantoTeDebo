@@ -18,6 +18,26 @@ export const storePayerId = (roomId: string, participantId: string): void => {
   }
 };
 
+// Quién sos en cada sala: el ID de tu persona, '' si elegiste "solo estoy mirando"
+// o null si todavía no se preguntó. Se pregunta en cada sala porque el nombre puede cambiar.
+const meKey = (roomId: string) => `cuantotedebo:room:${roomId}:me`;
+
+export const getStoredMe = (roomId: string): string | null => {
+  try {
+    return window.localStorage.getItem(meKey(roomId));
+  } catch {
+    return null;
+  }
+};
+
+export const storeMe = (roomId: string, participantId: string): void => {
+  try {
+    window.localStorage.setItem(meKey(roomId), participantId);
+  } catch {
+    // Sin almacenamiento disponible: se vuelve a preguntar la próxima vez.
+  }
+};
+
 // Salas abiertas en este navegador, para mostrarlas en el inicio ("Salas activas").
 // Solo guarda el ID y el nombre: los datos de la sala siguen viviendo en Firestore.
 const RECENT_KEY = 'cuantotedebo:recent-rooms';
