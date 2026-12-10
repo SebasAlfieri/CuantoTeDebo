@@ -229,15 +229,6 @@
     font-weight: 700;
   }
 
-  &__name {
-    text-transform: capitalize;
-  }
-
-  &__arrow {
-    color: var(--text-muted);
-    font-weight: 500;
-  }
-
   &__amount {
     flex-shrink: 0;
     font-weight: 800;
@@ -290,4 +281,42 @@
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+
+/* Quién le paga a quién: las dos caras juntas y el texto en dos renglones ("Maru" / "le paga a Lucas") */
+.faces {
+  display: flex;
+  flex-shrink: 0;
+
+  & > :last-child {
+    margin-left: -11px;
+    box-shadow: 0 0 0 2.5px var(--white);
+  }
+}
+
+.who {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+
+  /* Sin cortar con "…": un nombre largo baja de renglón dentro de su columna */
+  &__name {
+    font-size: 15px;
+    font-weight: 800;
+    overflow-wrap: anywhere;
+    text-transform: capitalize;
+  }
+
+  &__to {
+    color: var(--text-muted);
+    font-size: 13px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+
+    & span {
+      text-transform: capitalize;
+    }
+  }
 }

@@ -1,0 +1,128 @@
+/* Hoja desde abajo en el celular, tarjeta centrada en la compu (igual que "Cerrar sesión") */
+.dialog {
+  width: 100%;
+  max-width: 420px;
+  margin: auto auto 0;
+  padding: 0;
+  background: none;
+  border: none;
+  overflow: visible;
+
+  &::backdrop {
+    background-color: rgba(10, 20, 40, 0.45);
+    animation: fade 0.2s ease-out;
+  }
+
+  &[open] .dialog__card {
+    animation: sheet 0.32s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  @media (min-width: 480px) {
+    margin: auto;
+  }
+
+  &__card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 24px 20px calc(20px + env(safe-area-inset-bottom));
+    background-color: var(--surface);
+    color: var(--text);
+    border-radius: 24px 24px 0 0;
+
+    @media (min-width: 480px) {
+      padding-bottom: 20px;
+      border-radius: 24px;
+    }
+  }
+
+  &__title {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  &__amount {
+    margin: 0;
+    font-size: 36px;
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+  }
+
+  &__description {
+    margin: 0 0 10px;
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  &__actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 4px;
+  }
+}
+
+.capitalize {
+  text-transform: capitalize;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  &__field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    color: var(--text-muted);
+    font-size: 14px;
+    font-weight: 700;
+
+    & input {
+      height: 52px;
+      padding: 0 16px;
+      background-color: var(--ground);
+      color: var(--text);
+      border: none;
+      border-radius: var(--radius-sm);
+      font-family: inherit;
+      font-size: 16px;
+      font-weight: 600;
+
+      &:focus {
+        outline: none;
+        box-shadow: inset 0 0 0 2px var(--accent);
+      }
+
+      &[aria-invalid='true'] {
+        box-shadow: inset 0 0 0 2px var(--danger);
+      }
+    }
+  }
+}
+
+@keyframes sheet {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog[open] .dialog__card,
+  .dialog::backdrop {
+    animation: none;
+  }
+}

@@ -49,6 +49,7 @@ import BackLink from "../BackLink";
 import Button from "../Button";
 import Cafecito from "../Cafecito";
 import CopyIcon from "../CopyIcon";
+import ExpenseDialog from "../ExpenseDialog";
 import RoomSettlement from "../RoomSettlement";
 import Transfers from "../Transfers";
 import s from "./SplitEditor.module.css";
@@ -59,6 +60,11 @@ export interface SplitEditorActions {
   removePerson: (participant: Participant) => Promise<void>;
   addExpense: (
     participantId: string,
+    amount: number,
+    description: string,
+  ) => Promise<void>;
+  updateExpense: (
+    expense: Expense,
     amount: number,
     description: string,
   ) => Promise<void>;
@@ -130,6 +136,7 @@ const SplitEditor = ({
   const [openPersonId, setOpenPersonId] = useState<string | null>(null);
   const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
   const [confirmExpenseId, setConfirmExpenseId] = useState<string | null>(null);
+  const [viewingExpense, setViewingExpense] = useState<Expense | null>(null);
   const [editingPaymentId, setEditingPaymentId] = useState<string | null>(null);
   const [paymentDraft, setPaymentDraft] = useState("");
   const [copiedPaymentId, setCopiedPaymentId] = useState<string | null>(null);
@@ -325,6 +332,17 @@ const SplitEditor = ({
       },
     );
   };
+
+  const handleUpdateExpense = (
+    expense: Expense,
+    newAmount: number,
+    newDescription: string,
+  ) =>
+    runAction(
+      "edit-expense",
+      "No se pudo guardar el gasto. Probá de nuevo.",
+      () => actions.updateExpense(expense, newAmount, newDescription),
+    );
 
   const handleRemoveExpense = async (expense: Expense) => {
     if (pendingAction) return;
@@ -874,16 +892,27 @@ const SplitEditor = ({
                                               exit={{ opacity: 0, x: -12 }}
                                               transition={{ duration: 0.15 }}
                                             >
-                                              <span
-                                                className={
-                                                  s.expense__description
+                                              {/* Tocar el gasto abre el detalle completo, con opción de editarlo */}
+                                              <button
+                                                type="button"
+                                                className={s.expense__open}
+                                                onClick={() =>
+                                                  setViewingExpense(expense)
                                                 }
+                                                aria-label={`Ver gasto ${expense.description || ""} de $${formatNumber(expense.amount)}`}
                                               >
-                                                {expense.description || "Gasto"}
-                                              </span>
-                                              <span>
-                                                ${formatNumber(expense.amount)}
-                                              </span>
+                                                <span
+                                                  className={
+                                                    s.expense__description
+                                                  }
+                                                >
+                                                  {expense.description ||
+                                                    "Gasto"}
+                                                </span>
+                                                <span>
+                                                  ${formatNumber(expense.amount)}
+                                                </span>
+                                              </button>
                                               <button
                                                 type="button"
                                                 className={s.iconButton}
@@ -1114,6 +1143,16 @@ const SplitEditor = ({
           </motion.footer>
         </motion.div>
       </div>
+      <ExpenseDialog
+        expense={viewingExpense}
+        payerName={
+          participants.find((p) => p.id === viewingExpense?.participantId)
+            ?.name ?? ""
+        }
+        disabled={pendingAction !== null}
+        onClose={() => setViewingExpense(null)}
+        onSave={handleUpdateExpense}
+      />
     </MotionConfig>
   );
 };

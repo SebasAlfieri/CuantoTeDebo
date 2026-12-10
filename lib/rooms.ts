@@ -5,6 +5,7 @@ import {
   deleteField,
   doc,
   getDoc,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc
@@ -239,4 +240,36 @@ export const removeTransfer = async (roomId: string, transfer: Transfer): Promis
     transfers: arrayRemove(toStoredTransfer(transfer)),
     ...touch()
   });
+};
+
+// Edita el detalle y el monto de un gasto. Se hace en una transacción (1 lectura + 1 escritura)
+// para reemplazar solo ese gasto sin pisar los que otros hayan cargado mientras tanto.
+export const updateExpense = async (
+  roomId: string,
+  expense: Expense,
+  amount: number,
+  description: string
+): Promise<Expense> => {
+  const updated: Expense = {
+    ...toStoredExpense(expense),
+    amount,
+    description: normalizeName(description).slice(0, DESCRIPTION_MAX_LENGTH)
+  };
+  const ref = doc(getDb(), ROOMS_COLLECTION, roomId);
+
+  await runTransaction(getDb(), async (transaction) => {
+    const snapshot = await transaction.get(ref);
+    const expenses: unknown = snapshot.data()?.expenses;
+    if (!Array.isArray(expenses)) throw new Error('La sala no existe');
+
+    const index = expenses.findIndex((item) => isRecord(item) && item.id === expense.id);
+    if (index === -1) throw new Error('El gasto ya no existe');
+
+    transaction.update(ref, {
+      expenses: expenses.map((item, i) => (i === index ? updated : item)),
+      ...touch()
+    });
+  });
+
+  return updated;
 };

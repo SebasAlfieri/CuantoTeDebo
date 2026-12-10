@@ -245,15 +245,15 @@ const Transfers = ({ participants, transfers, disabled, onAdd, onRemove }: Trans
                     </div>
                   ) : (
                     <div className={s.item__view}>
-                      <span className={s.item__people}>
+                      <span className={s.faces} aria-hidden="true">
                         <Avatar name={payer.name} color={payer.color} size="sm" />
-                        <span className={s.item__name}>{payer.name}</span>
-                        <span className={s.item__arrow} aria-hidden="true">
-                          →
-                        </span>
-                        <span className={s.visuallyHidden}>le pagó a</span>
                         <Avatar name={receiver.name} color={receiver.color} size="sm" />
-                        <span className={s.item__name}>{receiver.name}</span>
+                      </span>
+                      <span className={s.who}>
+                        <span className={s.who__name}>{payer.name}</span>
+                        <span className={s.who__to}>
+                          le pagó a <span>{receiver.name}</span>
+                        </span>
                       </span>
                       <span className={s.item__amount}>${formatNumber(transfer.amount)}</span>
                       <button

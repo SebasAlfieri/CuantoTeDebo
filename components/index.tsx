@@ -5,6 +5,7 @@ export { default as Button } from "./Button";
 export { default as Cafecito } from "./Cafecito";
 export { default as Calc } from "./Calc";
 export { default as CopyIcon } from "./CopyIcon";
+export { default as ExpenseDialog } from "./ExpenseDialog";
 export { default as Footer } from "./Footer";
 export { default as RecentRooms } from "./RecentRooms";
 export { default as Room } from "./Room";

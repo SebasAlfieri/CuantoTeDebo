@@ -510,6 +510,29 @@
     white-space: nowrap;
     text-overflow: ellipsis;
   }
+
+  &__open {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0;
+    background: none;
+    color: inherit;
+    border: none;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    @media (hover: hover) {
+      &:hover .expense__description {
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+    }
+  }
 }
 
 .iconButton {
@@ -639,7 +662,14 @@
 }
 
 .ticket {
-  padding: 26px 22px 44px;
+  /* En celulares angostos menos margen lateral, para que entren nombres y montos */
+  --ticket-pad: 22px;
+  padding: 26px var(--ticket-pad) 44px;
+
+  @media (max-width: 399px) {
+    --ticket-pad: 16px;
+  }
+
   background-color: var(--paper);
   border-radius: var(--radius) var(--radius) 0 0;
   /* borde de ticket cortado en zigzag */

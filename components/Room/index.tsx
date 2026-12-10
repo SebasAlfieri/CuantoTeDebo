@@ -12,6 +12,7 @@ import {
   getRoom,
   removeExpense,
   removeParticipant,
+  updateExpense,
   removeTransfer,
   setDebtSettled,
   setPaymentInfo,
@@ -199,6 +200,20 @@ const Room = ({ roomId }: RoomProps) => {
       );
       setRoom((prev) =>
         prev ? { ...prev, expenses: [...prev.expenses, expense] } : prev,
+      );
+    },
+    updateExpense: async (expense, amount, description) => {
+      cancelPendingLoads();
+      const updated = await updateExpense(room.id, expense, amount, description);
+      setRoom((prev) =>
+        prev
+          ? {
+              ...prev,
+              expenses: prev.expenses.map((e) =>
+                e.id === expense.id ? updated : e,
+              ),
+            }
+          : prev,
       );
     },
     removeExpense: async (expense) => {

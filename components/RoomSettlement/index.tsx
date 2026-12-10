@@ -147,15 +147,15 @@ const RoomSettlement = ({ balances, settled, onToggleSettled }: RoomSettlementPr
                       : { opacity: 1, y: 0, transition: { delay: index * 0.05 } }
                   }>
                   <div className={s.debt__top}>
-                    <span className={s.debt__pair}>
+                    <span className={s.faces} aria-hidden="true">
                       <Avatar name={debtor.name} color={debtor.color} size="sm" />
-                      <span className={s.debt__name}>{debtor.name}</span>
-                      <span className={s.debt__arrow} aria-hidden="true">
-                        →
-                      </span>
-                      <span className={s.visuallyHidden}>le paga a</span>
                       <Avatar name={creditor.name} color={creditor.color} size="sm" />
-                      <span className={s.debt__name}>{creditor.name}</span>
+                    </span>
+                    <span className={s.who}>
+                      <span className={s.who__name}>{debtor.name}</span>
+                      <span className={s.who__to}>
+                        le paga a <span>{creditor.name}</span>
+                      </span>
                     </span>
                     <span className={s.debt__amount}>${formatNumber(transaction.amount)}</span>
                   </div>

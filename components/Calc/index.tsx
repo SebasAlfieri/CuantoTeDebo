@@ -132,6 +132,18 @@ const Calc = () => {
       const expense = { id: createId(), participantId, description, amount, createdAt: Date.now() };
       setData((prev) => (prev ? { ...prev, expenses: [...prev.expenses, expense] } : prev));
     },
+    updateExpense: async (expense, amount, description) => {
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              expenses: prev.expenses.map((e) =>
+                e.id === expense.id ? { ...e, amount, description } : e
+              )
+            }
+          : prev
+      );
+    },
     removeExpense: async (expense) => {
       setData((prev) =>
         prev ? { ...prev, expenses: prev.expenses.filter((e) => e.id !== expense.id) } : prev
