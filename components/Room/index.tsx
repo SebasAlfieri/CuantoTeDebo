@@ -431,17 +431,20 @@ const Room = ({ roomId }: RoomProps) => {
                 : prev,
             );
           },
-          // Un nombre por renglón, en orden alfabético, para que se lea como lista en WhatsApp.
+          // Sin nombres: ya confirmaron todos, se avisa que pueden pagarse.
+          // Con nombres: uno por renglón, en orden alfabético, para que se lea como lista en WhatsApp.
           onRemind: (names) =>
             shareText(
-              [
-                `Falta que confirmen su carga en "${room.name}":`,
-                ...[...names]
-                  .sort((a, b) => a.localeCompare(b, "es"))
-                  .map((name) => `- ${name.charAt(0).toUpperCase()}${name.slice(1)}`),
-                "",
-                `Cuando terminen, toquen "Listo": ${shareUrl}`,
-              ].join("\n"),
+              names.length === 0
+                ? `¡Ya cargamos todos en "${room.name}"! Ya se pueden hacer los pagos. Fijate cuánto te toca: ${shareUrl}`
+                : [
+                  `Falta que confirmen su carga en "${room.name}":`,
+                  ...[...names]
+                    .sort((a, b) => a.localeCompare(b, "es"))
+                    .map((name) => `- ${name.charAt(0).toUpperCase()}${name.slice(1)}`),
+                  "",
+                  `Cuando terminen, toquen "Listo": ${shareUrl}`,
+                  ].join("\n"),
             ),
         }}
         headerAction={

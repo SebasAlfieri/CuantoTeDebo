@@ -82,7 +82,7 @@ export interface SplitEditorReadiness {
   // Quién sos en esta sala; null si no elegiste (o solo estás mirando).
   meId: string | null;
   onSetReady: (participantId: string, ready: boolean) => Promise<void>;
-  // Avisar por WhatsApp (o compartir) a los que faltan.
+  // Avisar (compartir o copiar) a los que faltan; sin nombres, avisa que ya se pueden pagar.
   // Devuelve true si copió el mensaje (en la compu), para mostrar el aviso de copiado.
   onRemind: (names: string[]) => Promise<boolean>;
 }
@@ -160,7 +160,14 @@ const SplitEditor = ({
     personId: string;
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [isRemindCopied, setIsRemindCopied] = useState(false);
+  // Aviso abajo ("Copiado al portapapeles", "Copiado alias …"); id para reiniciar el tiempo.
+  const [toast, setToast] = useState<{
+    id: number;
+    text: string;
+    value?: string;
+  } | null>(null);
+  const showToast = (text: string, value?: string) =>
+    setToast({ id: Date.now(), text, value });
 
   useEffect(() => {
     setSelectedPayerId(getStoredPayerId(storageScope));
@@ -175,10 +182,10 @@ const SplitEditor = ({
   }, [meId, storageScope]);
 
   useEffect(() => {
-    if (!isRemindCopied) return;
-    const timer = setTimeout(() => setIsRemindCopied(false), COPIED_FEEDBACK_MS);
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), COPIED_FEEDBACK_MS);
     return () => clearTimeout(timer);
-  }, [isRemindCopied]);
+  }, [toast]);
 
   useEffect(() => {
     if (!copiedPaymentId) return;
@@ -473,10 +480,9 @@ const SplitEditor = ({
                     .map((participant, index) => (
                       <motion.span
                         key={participant.id}
-                        className={cs(s.crew__face, {
-                          [s["crew__face--ready"]]:
-                            showReadiness && isReady(participant.id),
-                        })}
+                        className={s.crew__face}
+                        // El de la izquierda queda por encima del de la derecha
+                        style={{ zIndex: MAX_FACES - index }}
                         initial={{ scale: 0.5, opacity: 0 }}
                         animate={{ scale: 1, opacity: 1 }}
                         transition={{
@@ -1210,39 +1216,40 @@ const SplitEditor = ({
                 {missing.length === 0 ? (
                   <p>✓ Están todos. Ya pueden pagarse.</p>
                 ) : (
-                  <>
-                    <p>
-                      Falta{missing.length > 1 ? "n" : ""} confirmar{" "}
-                      {/* Cada nombre en mayúscula, sin tocar las "y" y comas de joinNames */}
-                      <b>
-                        {joinNames(missing.map((p) => p.id))
-                          .split(/(, | y )/)
-                          .map((part) => {
-                            const person = missing.find((p) => p.id === part);
-                            return person ? (
-                              <span key={part} className={s.capitalize}>
-                                {person.name}
-                              </span>
-                            ) : (
-                              part
-                            );
-                          })}
-                      </b>
-                      : la cuenta puede cambiar.
-                    </p>
-                    <button
-                      type="button"
-                      className={s.waiting__remind}
-                      onClick={() =>
-                        void readiness
-                          .onRemind(missing.map((p) => p.name))
-                          .then((copied) => copied && setIsRemindCopied(true))
-                      }
-                    >
-                      Avisar
-                    </button>
-                  </>
+                  <p>
+                    Falta{missing.length > 1 ? "n" : ""} confirmar{" "}
+                    {/* Cada nombre en mayúscula, sin tocar las "y" y comas de joinNames */}
+                    <b>
+                      {joinNames(missing.map((p) => p.id))
+                        .split(/(, | y )/)
+                        .map((part) => {
+                          const person = missing.find((p) => p.id === part);
+                          return person ? (
+                            <span key={part} className={s.capitalize}>
+                              {person.name}
+                            </span>
+                          ) : (
+                            part
+                          );
+                        })}
+                    </b>
+                    : la cuenta puede cambiar.
+                  </p>
                 )}
+                <button
+                  type="button"
+                  className={s.waiting__remind}
+                  onClick={() =>
+                    void readiness
+                      .onRemind(missing.map((p) => p.name))
+                      .then(
+                        (copied) =>
+                          copied && showToast("✓ Copiado al portapapeles"),
+                      )
+                  }
+                >
+                  Avisar
+                </button>
               </div>
             )}
             {balances.length >= 2 ? (
@@ -1251,6 +1258,7 @@ const SplitEditor = ({
                   <RoomSettlement
                     balances={settleBalances}
                     settled={settled}
+                    onCopied={showToast}
                     onToggleSettled={(debtKey, paid) => {
                       vibrate(paid ? [10, 40, 20] : 8);
                       void runAction(
@@ -1282,8 +1290,9 @@ const SplitEditor = ({
         </motion.div>
       </div>
       <AnimatePresence>
-        {isRemindCopied && (
+        {toast && (
           <motion.p
+            key={toast.id}
             className={cs(s.toast, { [s["toast--above-dock"]]: showDock })}
             role="status"
             initial={{ y: 16, opacity: 0 }}
@@ -1291,7 +1300,8 @@ const SplitEditor = ({
             exit={{ y: 16, opacity: 0 }}
             transition={{ duration: 0.2 }}
           >
-            ✓ Copiado al portapapeles
+            {toast.text}
+            {toast.value && <b className={s.toast__value}> {toast.value}</b>}
           </motion.p>
         )}
       </AnimatePresence>

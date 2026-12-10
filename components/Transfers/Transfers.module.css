@@ -288,9 +288,15 @@
   display: flex;
   flex-shrink: 0;
 
+  /* El de la izquierda (quien paga) queda por encima */
+  & > :first-child {
+    position: relative;
+    z-index: 1;
+    box-shadow: 0 0 0 2.5px var(--white);
+  }
+
   & > :last-child {
     margin-left: -11px;
-    box-shadow: 0 0 0 2.5px var(--white);
   }
 }
 

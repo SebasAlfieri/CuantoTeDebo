@@ -132,12 +132,6 @@
     opacity: 0;
     pointer-events: none;
   }
-
-  &__noInfo {
-    color: var(--text-muted);
-    font-size: 13px;
-    font-weight: 600;
-  }
 }
 
 .copy {
@@ -164,9 +158,14 @@
     transform: scale(0.93);
   }
 
-  &--done {
-    background-color: var(--positive-soft);
-    color: var(--positive);
+  &--missing {
+    background-color: var(--danger-soft);
+    color: var(--danger);
+    cursor: default;
+
+    &:active {
+      transform: none;
+    }
   }
 
   &--error {
@@ -281,23 +280,20 @@
   }
 }
 
-.visuallyHidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
-
 /* Quién le paga a quién: las dos caras juntas y el texto en dos renglones ("Maru" / "le paga a Lucas") */
 .faces {
   display: flex;
   flex-shrink: 0;
 
+  /* El de la izquierda (quien paga) queda por encima */
+  & > :first-child {
+    position: relative;
+    z-index: 1;
+    box-shadow: 0 0 0 2.5px var(--white);
+  }
+
   & > :last-child {
     margin-left: -11px;
-    box-shadow: 0 0 0 2.5px var(--white);
   }
 }
 

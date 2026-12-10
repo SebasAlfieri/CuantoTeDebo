@@ -18,9 +18,11 @@ interface RoomSettlementProps {
   balances: ParticipantBalance[];
   settled: string[];
   onToggleSettled: (debtKey: string, paid: boolean) => void;
+  // Avisa lo que se copió, para mostrarlo en un toast abajo.
+  onCopied: (message: string, value?: string) => void;
 }
 
-type CopyStatus = { id: string; state: 'copied' | 'error' } | null;
+type CopyStatus = { id: string; state: 'error' } | null;
 
 interface ConfettiPiece {
   id: number;
@@ -49,7 +51,7 @@ const makeConfetti = (colors: string[]): ConfettiPiece[] =>
     };
   });
 
-const RoomSettlement = ({ balances, settled, onToggleSettled }: RoomSettlementProps) => {
+const RoomSettlement = ({ balances, settled, onToggleSettled, onCopied }: RoomSettlementProps) => {
   const [copyStatus, setCopyStatus] = useState<CopyStatus>(null);
   const [justPaidKey, setJustPaidKey] = useState<string | null>(null);
   const [confetti, setConfetti] = useState<ConfettiPiece[]>([]);
@@ -78,10 +80,11 @@ const RoomSettlement = ({ balances, settled, onToggleSettled }: RoomSettlementPr
     return () => clearTimeout(timer);
   }, [copyStatus]);
 
-  const handleCopy = async (copyId: string, value: string) => {
+  const handleCopy = async (copyId: string, value: string, type: string) => {
     try {
       await navigator.clipboard.writeText(value);
-      setCopyStatus({ id: copyId, state: 'copied' });
+      setCopyStatus(null);
+      onCopied(`Copiado ${type}`, value);
     } catch {
       setCopyStatus({ id: copyId, state: 'error' });
     }
@@ -166,16 +169,15 @@ const RoomSettlement = ({ balances, settled, onToggleSettled }: RoomSettlementPr
                         <button
                           type="button"
                           className={cs(s.copy, {
-                            [s['copy--done']]: status === 'copied',
                             [s['copy--error']]: status === 'error'
                           })}
                           tabIndex={isPaid ? -1 : undefined}
-                          onClick={() => void handleCopy(copyId, creditor.paymentInfo ?? '')}
+                          onClick={() =>
+                            void handleCopy(copyId, creditor.paymentInfo ?? '', paymentType)
+                          }
                           aria-label={`Copiar ${paymentType} de ${creditor.name}: ${creditor.paymentInfo}`}>
                           {status === 'error' ? (
                             'No se pudo copiar'
-                          ) : status === 'copied' ? (
-                            '✓ Copiado'
                           ) : (
                             <>
                               <CopyIcon />
@@ -184,8 +186,11 @@ const RoomSettlement = ({ balances, settled, onToggleSettled }: RoomSettlementPr
                           )}
                         </button>
                       ) : (
-                        <span className={s.debt__noInfo}>
-                          <span className={s.debt__name}>{creditor.name}</span> no cargó alias
+                        // Mismo lugar y forma que "Copiar alias", pero apagado: no hay nada para copiar
+                        <span
+                          className={cs(s.copy, s['copy--missing'])}
+                          aria-label={`${creditor.name} no cargó alias`}>
+                          Falta alias
                         </span>
                       )}
                     </span>
@@ -221,9 +226,6 @@ const RoomSettlement = ({ balances, settled, onToggleSettled }: RoomSettlementPr
                     )}
                   </AnimatePresence>
 
-                  <span className={s.visuallyHidden} role="status">
-                    {status === 'copied' ? `${paymentType} de ${creditor.name} copiado` : ''}
-                  </span>
                 </motion.li>
               );
             })}

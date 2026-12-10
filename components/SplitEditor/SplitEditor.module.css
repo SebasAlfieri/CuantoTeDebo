@@ -69,17 +69,13 @@
       margin-left: 0;
     }
 
-    /* Arriba de la cara siguiente, para que se vea el ✓ */
-    &--ready {
-      z-index: 1;
-    }
   }
 
   &__check {
-    /* Abajo a la izquierda: las caras se pisan hacia la derecha y así no queda tapado */
+    /* Abajo a la derecha: cada cara pisa a la siguiente, así el ✓ no queda tapado */
     position: absolute;
+    right: -4px;
     bottom: -3px;
-    left: -4px;
     display: grid;
     place-items: center;
     width: 17px;
@@ -817,10 +813,13 @@
   }
 
   &--done {
-    padding: 12px 14px;
     background-color: var(--positive-soft);
     color: var(--positive);
     font-weight: 700;
+  }
+
+  &--done &__remind {
+    background-color: var(--positive);
   }
 
   &__remind {
@@ -851,8 +850,10 @@
   right: 0;
   z-index: 30;
   width: fit-content;
+  max-width: calc(100% - 32px);
   margin: 0 auto;
   padding: 12px 18px;
+  overflow-wrap: anywhere;
   background-color: var(--primary);
   color: var(--white);
   border-radius: var(--radius-pill);
@@ -863,6 +864,11 @@
 
   &--above-dock {
     bottom: calc(100px + env(safe-area-inset-bottom));
+  }
+
+  /* Verde claro: el verde de la app no se lee sobre el fondo negro */
+  &__value {
+    color: #6ee7a0;
   }
 }
 
