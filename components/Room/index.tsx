@@ -439,12 +439,12 @@ const Room = ({ roomId }: RoomProps) => {
           },
           // Sin nombres: ya confirmaron todos, se avisa que pueden pagarse.
           // Con nombres: uno por renglón, en orden alfabético, para que se lea como lista en WhatsApp.
-          onRemind: (names, debts) =>
+          onRemind: (names, debtors) =>
             shareText(
               (names.length === 0
                 ? [
-                    `¡Ya cargamos todos en "${room.name}"! Ya se pueden hacer los pagos:`,
-                    ...toList(debts),
+                    `¡Ya cargamos todos en "${room.name}"! Ya se pueden hacer los pagos. Faltan pagar:`,
+                    ...toList(debtors),
                     "",
                     `Fijate cuánto te toca: ${shareUrl}`,
                   ]

@@ -84,8 +84,8 @@ export interface SplitEditorReadiness {
   onSetReady: (participantId: string, ready: boolean) => Promise<void>;
   // Avisar (compartir o copiar) a los que faltan; sin nombres, avisa que ya se pueden pagar.
   // Devuelve true si copió el mensaje (en la compu), para mostrar el aviso de copiado.
-  // debts: las deudas sin pagar ("Caly le paga $8.250 a Sebastian"), para el aviso de "ya pueden pagarse".
-  onRemind: (names: string[], debts: string[]) => Promise<boolean>;
+  // debtors: quienes todavía tienen algo sin pagar, para el aviso de "ya pueden pagarse".
+  onRemind: (names: string[], debtors: string[]) => Promise<boolean>;
 }
 
 interface SplitEditorProps {
@@ -1251,10 +1251,8 @@ const SplitEditor = ({
                                 getDebtKey(t.debtor.id, t.creditor.id, t.amount),
                               ),
                           )
-                          .map(
-                            (t) =>
-                              `${t.debtor.name} le paga $${formatNumber(t.amount)} a ${t.creditor.name.charAt(0).toUpperCase()}${t.creditor.name.slice(1)}`,
-                          ),
+                          .map((t) => t.debtor.name)
+                          .filter((name, i, all) => all.indexOf(name) === i),
                       )
                       .then(
                         (copied) =>
