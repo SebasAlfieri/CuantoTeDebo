@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Manrope } from "next/font/google";
+import localFont from "next/font/local";
 import "@/styles/globals.css";
 import { Analytics } from "@vercel/analytics/next";
 import { Footer } from "@/components";
@@ -61,10 +61,13 @@ export const viewport: Viewport = {
   themeColor: "#1d4fd6",
 };
 
-const manrope = Manrope({
-  weight: ["400", "500", "600", "700", "800"],
+// Manrope guardada en el proyecto (variable, 200–800, solo latin): el build no depende de Google Fonts,
+// que en Vercel a veces no responde y rompía el deploy.
+const manrope = localFont({
+  src: "./fonts/manrope-latin.woff2",
+  weight: "200 800",
   variable: "--font-sans",
-  subsets: ["latin"],
+  display: "swap",
 });
 
 export default function RootLayout({
