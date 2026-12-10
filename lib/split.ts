@@ -84,19 +84,17 @@ export interface Transaction<T> {
   amount: number;
 }
 
+// Siempre sin centavos: se redondea al peso.
 export const formatNumber = (num: number): string => {
-  const fix = Number.isInteger(num) ? 0 : 2;
-  const [integerPart, decimalPart] = num.toFixed(fix).split('.');
+  const integerPart = Math.round(num).toFixed(0);
 
-  const formattedIntegerPart = integerPart.split('').reduceRight((acc, digit, i, orig) => {
+  return integerPart.split('').reduceRight((acc, digit, i, orig) => {
     if ('-' === digit && 0 === i) {
       return digit + acc;
     }
     const pos = orig.length - i - 1;
     return digit + (pos && !(pos % 3) ? '.' : '') + acc;
   }, '');
-
-  return decimalPart ? `${formattedIntegerPart},${decimalPart}` : formattedIntegerPart;
 };
 
 export const calculateOptimizedTransactions = <T extends { amount: number }>(

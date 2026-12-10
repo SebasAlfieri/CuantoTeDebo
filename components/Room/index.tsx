@@ -198,6 +198,12 @@ const Room = ({ roomId }: RoomProps) => {
     }
   };
 
+  // Un renglón por ítem, en orden alfabético y con mayúscula, para que se lea como lista en WhatsApp.
+  const toList = (items: string[]) =>
+    [...items]
+      .sort((a, b) => a.localeCompare(b, "es"))
+      .map((item) => `- ${item.charAt(0).toUpperCase()}${item.slice(1)}`);
+
   const handleShare = async () => {
     try {
       // El link va dentro del texto: algunas apps (WhatsApp) ignoran el campo url
@@ -433,18 +439,22 @@ const Room = ({ roomId }: RoomProps) => {
           },
           // Sin nombres: ya confirmaron todos, se avisa que pueden pagarse.
           // Con nombres: uno por renglón, en orden alfabético, para que se lea como lista en WhatsApp.
-          onRemind: (names) =>
+          onRemind: (names, debts) =>
             shareText(
-              names.length === 0
-                ? `¡Ya cargamos todos en "${room.name}"! Ya se pueden hacer los pagos. Fijate cuánto te toca: ${shareUrl}`
+              (names.length === 0
+                ? [
+                    `¡Ya cargamos todos en "${room.name}"! Ya se pueden hacer los pagos:`,
+                    ...toList(debts),
+                    "",
+                    `Fijate cuánto te toca: ${shareUrl}`,
+                  ]
                 : [
-                  `Falta que confirmen su carga en "${room.name}":`,
-                  ...[...names]
-                    .sort((a, b) => a.localeCompare(b, "es"))
-                    .map((name) => `- ${name.charAt(0).toUpperCase()}${name.slice(1)}`),
-                  "",
-                  `Cuando terminen, toquen "Listo": ${shareUrl}`,
-                  ].join("\n"),
+                    `Falta que confirmen su carga en "${room.name}":`,
+                    ...toList(names),
+                    "",
+                    `Cuando terminen, toquen "Listo": ${shareUrl}`,
+                  ]
+              ).join("\n"),
             ),
         }}
         headerAction={
